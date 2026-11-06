@@ -1,7 +1,7 @@
-# The list of Stop Words given
 import re
 
 
+# Stop words given in the coursework brief (Figure 1)
 STOP_WORDS = {
     "i", "me", "my", "myself", "we", "our", "ours", "ourselves", "you", "your",
     "yours", "yourself", "yourselves", "he", "him", "his", "himself", "she",
@@ -19,46 +19,185 @@ STOP_WORDS = {
     "will", "just", "don", "should", "now",
 }
 
+
+# Cleaning 
+
 # Curly quotes and other typographic characters
 CHAR_REPLACEMENTS = {
-    "\u201c": '"',  
-    "\u201d": '"',    
-    "\u2018": "'",    
-    "\u2019": "'",  
-    "\u2014": " ",    
-    "\u2026": "...",  
+    "“": '"',    # left double quote
+    "”": '"',    # right double quote
+    "‘": "'",    # left single quote
+    "’": "'",    # right single quote / apostrophe
+    "—": " ",    # em dash
+    "…": "...",  # ellipsis
 }
 
-# Whitespace characters to turn into a single space
-WHITESPACE_CHARS = ["\n", "\r", "\t"]
-
-# Everything from this line onwards is the Gutenberg licence, not the book
+# Everything from this line onwards is the Gutenberg licence
 GUTENBERG_END_MARKER = "*** END OF THE PROJECT GUTENBERG EBOOK"
+
+
+# Sentence splitting 
+
+# Abbreviations whose "." does not end a sentence (initials except "I", and titles)
+ABBREVIATION_PATTERN = re.compile(
+    r"\b([A-HJ-Z]|Mr|Mrs|Ms|Dr|St|Mme|Mlle|Messrs|Jr|Sr|Prof|Rev|Col|Capt|Gen|Lt|Sgt|Hon|Co)\."
+)
+
+# Whitespace after . ! ? (or after a closing quote), followed by a capital or digit
+SENTENCE_BOUNDARY = re.compile(
+    r"""(?:(?<=[.!?])|(?<=[.!?]["']))\s+(?=["']?[A-Z0-9])"""
+)
+
+PLACEHOLDER = "<DOT>"
+
+
+# Contractions
+
+LETTER = r"[^\W\d_]"   # any letter, including accented ones
+
+# Contractions that no general rule can expand
+IRREGULAR_CONTRACTIONS = {
+    "won't":  "will not",
+    "can't":  "can not",
+    "shan't": "shall not",
+    "ain't":  "is not",
+    "let's":  "let us",
+    "y'all":  "you all",
+    "'tis":   "it is",
+    "'twas":  "it was",
+}
+
+# General endings that work on any word ('d is handled separately)
+CONTRACTION_SUFFIXES = {
+    "n't": " not",
+    "'ll": " will",
+    "'re": " are",
+    "'m":  " am",
+    "'ve": " have",
+}
+
+# Words that can come before a contracted 'd
+D_SUBJECTS = {
+    "i", "you", "he", "she", "it", "we", "they", "who", "that", "there",
+    "what", "where", "how", "why", "when", "this", "one", "nobody",
+    "somebody", "someone", "everyone", "everybody", "anyone", "anybody",
+}
+
+# Past participles not ending in -ed ("I'd gone" means "I had gone")
+IRREGULAR_PARTICIPLES = {
+    "been", "gone", "seen", "done", "had", "taken", "given", "written", "known", "made",
+    "got", "gotten", "thought", "brought", "bought", "caught", "taught", "found", "left",
+    "lost", "heard", "said", "told", "sold", "held", "kept", "felt", "met", "sent", "spent",
+    "built", "meant", "slept", "stood", "understood", "forgotten", "eaten", "fallen",
+    "driven", "spoken", "broken", "chosen", "risen", "stolen", "frozen", "woken", "beaten",
+    "hidden", "ridden", "bitten", "shown", "grown", "thrown", "flown", "drawn", "worn",
+    "torn", "born", "sworn", "begun", "sung", "swum", "drunk", "rung", "sunk", "won",
+    "fought", "sought", "struck", "stuck", "hung", "dug", "led", "fed", "fled", "lit",
+    "sat", "shot", "paid", "laid", "lain", "lent", "dealt", "slain", "forgiven", "mistaken",
+}
+
+HAD_SIGNALS = {"better", "best"}
+WOULD_SIGNALS = {"rather", "sooner", "have", "like", "love", "prefer"}
+
+# Words that can sit between 'd and the verb ("she'd never been")
+SKIPPABLE_ADVERBS = [
+    "never", "already", "just", "always", "ever", "not", "often", "once", "only",
+    "really", "also", "almost", "nearly", "long", "probably", "certainly", "quite",
+    "all", "both", "since", "scarcely", "hardly",
+]
+
+IRREGULAR_PATTERN = re.compile(
+    rf"(?<!{LETTER})(" + "|".join(re.escape(k) for k in IRREGULAR_CONTRACTIONS) + rf")(?!{LETTER})"
+)
+SUFFIX_PATTERN = re.compile(rf"(?<={LETTER})(n't|'ll|'re|'m|'ve)(?!{LETTER})")
+
+# Group 1: word before 'd. Group 2: first word after it, skipping adverbs
+D_PATTERN = re.compile(
+    rf"(?<!{LETTER})({LETTER}+)'d(?!{LETTER})"
+    rf"(?=(?:\s+(?:{'|'.join(SKIPPABLE_ADVERBS)}))*\s+({LETTER}+))?"
+)
+
+
+# Functions
 
 def load_text(filename):
     with open(filename, "r", encoding="utf-8-sig") as file:
-        content = file.read()
-        print("before cleaning: ")
-        content = strip_gutenberg_licence(content)
-        print("after cleaning: ")
-        content = clean_text(content)
-        print(repr(content[-300:]))
+        return file.read()
+
+
+def strip_gutenberg_licence(text):
+    position = text.find(GUTENBERG_END_MARKER)
+    if position == -1:
+        return text
+    return text[:position]
+
 
 def clean_text(text):
     for old, new in CHAR_REPLACEMENTS.items():
         text = text.replace(old, new)
-    text = re.sub(r"\s+", " ", text)    
-    return text.strip()           
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
 
 
-def strip_gutenberg_licence(text):
-    position = text.find(GUTENBERG_END_MARKER) 
-    if position == -1:                          
-        return text                             
-    return text[:position]                       
+def split_sentences(text):
+    # Hide abbreviation dots so they are not treated as sentence ends
+    protected = ABBREVIATION_PATTERN.sub(lambda m: m.group(1) + PLACEHOLDER, text)
+    pieces = SENTENCE_BOUNDARY.split(protected)
 
-    
-    
+    sentences = []
+    for piece in pieces:
+        piece = piece.replace(PLACEHOLDER, ".").strip()
+        if piece:
+            sentences.append(piece)
+    return sentences
+
+
+def had_or_would(next_word):
+    if next_word is None:
+        return " would"
+    if next_word in HAD_SIGNALS or next_word in IRREGULAR_PARTICIPLES:
+        return " had"
+    if next_word in WOULD_SIGNALS:
+        return " would"
+    if next_word.endswith("ed") and not next_word.endswith("eed"):
+        return " had"
+    return " would"
+
+
+def resolve_d(match):
+    word_before = match.group(1)
+    next_word = match.group(2)
+    # Not a subject: old past-tense spelling like "know'd", so just drop the apostrophe
+    if word_before not in D_SUBJECTS:
+        return word_before + "d"
+    return word_before + had_or_would(next_word)
+
+
+def expand_contractions(sentence):
+    sentence = IRREGULAR_PATTERN.sub(lambda m: IRREGULAR_CONTRACTIONS[m.group(1)], sentence)
+    sentence = SUFFIX_PATTERN.sub(lambda m: CONTRACTION_SUFFIXES[m.group(1)], sentence)
+    sentence = D_PATTERN.sub(resolve_d, sentence)
+    return sentence
+
+
+def tokenize(sentence):
+    sentence = expand_contractions(sentence.lower())
+    return re.findall(rf"{LETTER}+", sentence)
+
+
+def prepare(text):
+    text = strip_gutenberg_licence(text)
+    text = clean_text(text)
+    sentences = split_sentences(text)
+
+    result = []
+    for sentence in sentences:
+        result.append(tokenize(sentence))
+    return result
+
+
 if __name__ == "__main__":
-    load_text("../../sample_texts/Emma.txt")
-
+    content = load_text("test.txt")
+    result = prepare(content)
+    for words in result:
+        print(len(words), words)
