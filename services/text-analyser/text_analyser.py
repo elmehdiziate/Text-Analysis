@@ -1,5 +1,7 @@
 import re
-
+from collections import Counter
+from itertools import chain
+import statistics
 
 # Stop words given in the coursework brief (Figure 1)
 STOP_WORDS = {
@@ -196,8 +198,43 @@ def prepare(text):
     return result
 
 
-if __name__ == "__main__":
-    content = load_text("test.txt")
+
+# Text Analyzer functions
+
+def word_frequency(sentences, top_n=50):
+    words = chain.from_iterable(sentences)
+    filtered_words = (word for word in words if word not in STOP_WORDS)
+    return Counter(filtered_words).most_common(top_n)
+
+def sentences_start(sentences, top_n=30):
+    first_words = (s[0] for s in sentences if s)
+    return Counter(first_words).most_common(top_n)
+
+def sentence_length_stats(sentences):
+    lengths = [len(s) for s in sentences if s]   
+
+    if not lengths:             
+        return {"mean": 0, "median": 0, "std_dev": 0}
+
+    return {
+        "mean": statistics.mean(lengths),
+        "median": statistics.median(lengths),
+        "std_dev": statistics.pstdev(lengths),
+    }
+
+# wrappers
+def analyse_word_frequency(filename, top_n=50):
+    content = load_text(filename)
     result = prepare(content)
-    for words in result:
-        print(len(words), words)
+    return word_frequency(result, top_n)
+
+def analyse_sentence_starts(filename, top_n=30):
+    content = load_text(filename)
+    result = prepare(content)
+    return sentences_start(result,top_n)
+
+def analyse_sentence_lengths(filename):
+    content = load_text(filename)
+    result = prepare(content)
+    return sentence_length_stats(result)
+    
