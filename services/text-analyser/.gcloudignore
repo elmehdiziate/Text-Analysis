@@ -1,0 +1,7 @@
+# Files NOT uploaded to Google when deploying
+tests/
+__pycache__/
+*.pyc
+venv/
+.venv/
+.gcloudignore
