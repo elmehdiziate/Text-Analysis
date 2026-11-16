@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Shelfmark: analyse books{% endblock %}
+
+{% block content %}
+<section class="intro">
+  <h1>Put your books side by side</h1>
+  <p class="lede">Upload plain-text books. Each file is analysed on its own cloud instance at the same time, then everything is compared on one page.</p>
+</section>
+
+{% if error %}
+<p class="notice notice-error" role="alert">{{ error }}</p>
+{% endif %}
+
+<form class="upload" method="post" action="{{ url_for('analyse') }}" enctype="multipart/form-data" id="upload-form">
+  <label class="dropzone" id="dropzone">
+    <input type="file" name="files" id="files" multiple accept=".txt,text/plain">
+    <span class="dropzone-main">Drop .txt files here</span>
+    <span class="dropzone-sub">or <u>choose files</u> from your computer</span>
+  </label>
+
+  <div class="shelf shelf-preview" id="shelf" aria-live="polite">
+    <p class="shelf-empty" id="shelf-empty">Your shelf is empty. Books you add will stand here.</p>
+  </div>
+
+  <fieldset class="choices">
+    <legend>What should be measured?</legend>
+    <label class="choice">
+      <input type="checkbox" name="analyses" value="word_frequency" checked>
+      <span class="choice-body">
+        <span class="choice-title">Word frequency</span>
+        <span class="choice-text">The 50 most used words, leaving out common stop words</span>
+      </span>
+    </label>
+    <label class="choice">
+      <input type="checkbox" name="analyses" value="sentence_starts" checked>
+      <span class="choice-body">
+        <span class="choice-title">Sentence openers</span>
+        <span class="choice-text">The 30 words sentences most often begin with</span>
+      </span>
+    </label>
+    <label class="choice">
+      <input type="checkbox" name="analyses" value="sentence_lengths" checked>
+      <span class="choice-body">
+        <span class="choice-title">Sentence length</span>
+        <span class="choice-text">Mean, median and spread, counted in words</span>
+      </span>
+    </label>
+  </fieldset>
+
+  <button class="button" type="submit" id="submit">Analyse books</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='upload.js') }}"></script>
+{% endblock %}

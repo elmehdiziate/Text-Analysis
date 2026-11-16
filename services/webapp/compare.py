@@ -66,6 +66,34 @@ def shared_words(books):
     return sorted(totals.items(), key=lambda item: item[1], reverse=True)
 
 
+def axis_ticks(total):
+    # Pick a tick spacing that gives at most 6 labels along the axis
+    for step in [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60]:
+        if total / step <= 6:
+            break
+    ticks = []
+    value = 0
+    while value <= total + 1e-9:
+        ticks.append({"label": f"{value:g} s", "pct": value / total * 100})
+        value = round(value + step, 6)
+    return ticks
+
+
+def build_timeline(books, wall_seconds):
+    # One lane per book: where its request started and how long it took,
+    # as percentages of the whole batch so the bars line up on one axis
+    total = wall_seconds or 1
+    lanes = []
+    for b in books:
+        lanes.append({
+            "book": b,
+            "left_pct": b["started_at"] / total * 100,
+            "width_pct": max(b["seconds"] / total * 100, 0.6),   # always visible
+            "seconds": b["seconds"],
+        })
+    return {"lanes": lanes, "ticks": axis_ticks(total)}
+
+
 def build_comparison(books):
     # Only books that were analysed successfully are compared
     ok = [b for b in books if b["ok"]]

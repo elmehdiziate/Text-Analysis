@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Shelfmark: results{% endblock %}
+
+{% macro words_table(rows, label) %}
+<table class="ranked">
+  <caption class="visually-hidden">{{ label }}</caption>
+  <thead><tr><th scope="col">Rank</th><th scope="col">Word</th><th scope="col" class="num">Count</th></tr></thead>
+  <tbody>
+  {% for word, count in rows %}
+    <tr><td class="rank">{{ loop.index }}</td><td>{{ word }}</td><td class="num">{{ "{:,}".format(count) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% block content %}
+{% set n = books|length %}
+<section class="intro intro-results">
+  <h1>{{ n }} {{ "book" if n == 1 else "books" }} compared</h1>
+  <a class="link-back" href="{{ url_for('index') }}">Analyse other books</a>
+</section>
+
+<p class="timing">
+  {% if n > 1 %}
+  All {{ n }} files were analysed in <strong>{{ "%.2f"|format(batch.wall_seconds) }} seconds</strong>.
+  One after another, the same requests add up to <strong>{{ "%.2f"|format(batch.sum_seconds) }} seconds</strong>,
+  so sending them to {{ batch.parallel }} instances at once was <strong>{{ "%.1f"|format(batch.speedup) }} times faster</strong>.
+  {% else %}
+  The file was analysed in <strong>{{ "%.2f"|format(batch.wall_seconds) }} seconds</strong>.
+  {% endif %}
+  {% if comparison.failed_count %}<span class="timing-warn">{{ comparison.failed_count }} {{ "file" if comparison.failed_count == 1 else "files" }} could not be analysed.</span>{% endif %}
+</p>
+
+<nav class="shelf shelf-results" aria-label="Books in this batch">
+  {% for b in books %}
+  <a class="spine spine-{{ b.colour }}{% if not b.ok %} spine-failed{% endif %}" href="#{{ b.anchor }}"
+     style="--h: {{ b.height }}px; --i: {{ loop.index0 }}" title="{{ b.title }}">
+    <span class="spine-title">{{ b.title }}</span>
+    {% if b.cached %}<span class="spine-mark" aria-label="from cache">C</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+
+{% if n > 1 %}
+<section class="panel" aria-labelledby="h-timeline">
+  <h2 id="h-timeline">How the batch ran</h2>
+  <p class="panel-note">Each bar is one request, from the moment it was sent to the moment its result came back. They start together because every file goes to its own analyser instance, so the batch only takes as long as the slowest book.</p>
+  <ul class="timeline">
+    {% for lane in timeline.lanes %}
+    <li class="lane">
+      <a class="lane-label" href="#{{ lane.book.anchor }}">{{ lane.book.title }}</a>
+      <span class="lane-track">
+        <span class="lane-bar bar-{{ lane.book.colour }}{% if not lane.book.ok %} lane-failed{% endif %}"
+              style="left: {{ lane.left_pct }}%; width: {{ lane.width_pct }}%"></span>
+        <span class="lane-time" style="left: calc({{ lane.left_pct + lane.width_pct }}% + 6px)">{{ "%.2f"|format(lane.seconds) }} s</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="axis" aria-hidden="true">
+    <span class="axis-spacer"></span>
+    <span class="axis-track">
+      {% for tick in timeline.ticks %}<span class="tick" style="left: {{ tick.pct }}%">{{ tick.label }}</span>{% endfor %}
+    </span>
+  </div>
+</section>
+{% endif %}
+
+{% if comparison.length_rows %}
+<section class="panel" aria-labelledby="h-lengths">
+  <h2 id="h-lengths">Sentence length</h2>
+  <p class="panel-note">Bars show the mean. The dark tick marks the median, which one very long sentence cannot pull up.</p>
+  <ul class="bars">
+    {% for row in comparison.length_rows %}
+    <li class="bar-row">
+      <a class="bar-label" href="#{{ row.book.anchor }}">{{ row.book.title }}</a>
+      <span class="bar-track">
+        <span class="bar bar-{{ row.book.colour }}" style="width: {{ row.mean_pct }}%"></span>
+        <span class="bar-median" style="left: {{ row.median_pct }}%"></span>
+      </span>
+      <span class="bar-values">
+        <span><b>{{ "%.1f"|format(row.mean) }}</b> mean</span>
+        <span><b>{{ "%g"|format(row.median) }}</b> median</span>
+        <span><b>{{ "%.1f"|format(row.std_dev) }}</b> std dev</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if comparison.top_words %}
+<section class="panel" aria-labelledby="h-words">
+  <h2 id="h-words">Most used words</h2>
+  <p class="panel-note">The ten most frequent words in each book, with stop words removed.</p>
+  <div class="columns">
+    {% for col in comparison.top_words %}
+    <div class="column">
+      <h3 class="column-title column-{{ col.book.colour }}"><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
+      <ol class="wordlist">
+        {% for word, count in col.words %}<li><span>{{ word }}</span><span class="num">{{ "{:,}".format(count) }}</span></li>{% endfor %}
+      </ol>
+    </div>
+    {% endfor %}
+  </div>
+  {% if comparison.shared %}
+  <h3 class="shared-title">In every book's top 50</h3>
+  <p class="shared">
+    {% for word, total in comparison.shared %}<span class="tag">{{ word }} <span class="num">{{ "{:,}".format(total) }}</span></span>{% endfor %}
+  </p>
+  {% elif comparison.top_words|length > 1 %}
+  <p class="panel-note">No word appears in the top 50 of every book.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if comparison.openers %}
+<section class="panel" aria-labelledby="h-openers">
+  <h2 id="h-openers">How sentences begin</h2>
+  <p class="panel-note">The five most common first words in each book. Stop words are kept here on purpose.</p>
+  <div class="columns">
+    {% for col in comparison.openers %}
+    <div class="column">
+      <h3 class="column-title column-{{ col.book.colour }}"><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
+      <ol class="wordlist">
+        {% for word, count in col.words %}<li><span>{{ word }}</span><span class="num">{{ "{:,}".format(count) }}</span></li>{% endfor %}
+      </ol>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="books" aria-labelledby="h-books">
+  <h2 id="h-books">Book by book</h2>
+  {% for b in books %}
+  <details class="book book-{{ b.colour }}{% if not b.ok %} book-failed{% endif %}" id="{{ b.anchor }}" {% if not b.ok %}open{% endif %}>
+    <summary>
+      <span class="book-title">{{ b.title }}</span>
+      <span class="book-meta">
+        <span>{{ b.filename }}</span>
+        {% if b.size_bytes %}<span>{{ "%.0f"|format(b.size_bytes / 1024) }} KB</span>{% endif %}
+        <span>{{ "%.2f"|format(b.seconds) }} s</span>
+        {% if not b.ok %}<span class="status status-failed">Not analysed</span>
+        {% elif b.cached %}<span class="status status-cached">From cache</span>
+        {% elif b.cached is not none %}<span class="status status-fresh">Freshly analysed</span>{% endif %}
+      </span>
+    </summary>
+
+    {% if not b.ok %}
+    <p class="notice notice-error">{{ b.error }}</p>
+    {% else %}
+    <div class="book-body">
+      {% if b.results.sentence_lengths %}
+      {% set s = b.results.sentence_lengths %}
+      <div class="figures">
+        <p><b>{{ "%.1f"|format(s.mean) }}</b> words per sentence on average</p>
+        <p><b>{{ "%g"|format(s.median) }}</b> words in the median sentence</p>
+        <p><b>{{ "%.1f"|format(s.std_dev) }}</b> words standard deviation</p>
+      </div>
+      {% endif %}
+      <div class="book-tables">
+        {% if b.results.word_frequency %}
+        <div><h3>Top {{ b.results.word_frequency|length }} words</h3>{{ words_table(b.results.word_frequency, "Most frequent words in " ~ b.title) }}</div>
+        {% endif %}
+        {% if b.results.sentence_starts %}
+        <div><h3>Top {{ b.results.sentence_starts|length }} sentence openers</h3>{{ words_table(b.results.sentence_starts, "Most common sentence openers in " ~ b.title) }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}
