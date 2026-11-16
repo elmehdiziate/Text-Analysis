@@ -1,0 +1,81 @@
+import re
+
+
+# Book cloth colours for the spines, used in turn
+SPINE_COLOURS = ["green", "oxblood", "navy", "mustard", "plum", "slate", "teal", "rust"]
+
+
+def display_name(filename):
+    # "AStudyInScarlet.txt" -> "A Study In Scarlet"
+    name = re.sub(r"\.txt$", "", filename, flags=re.IGNORECASE)
+    name = re.sub(r"[_\-]+", " ", name)
+    name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)       # aB -> a B
+    name = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", name)  # AStudy -> A Study
+    return name.strip() or filename
+
+
+def spine_height(size, largest):
+    # Bigger file, taller spine (square root so small books stay visible)
+    if not size or not largest:
+        return 150
+    return round(130 + 110 * (size / largest) ** 0.5)
+
+
+def build_books(results):
+    largest = max((r["size_bytes"] for r in results), default=0)
+    books = []
+    for i, result in enumerate(results):
+        book = dict(result)
+        book["title"] = display_name(result["filename"])
+        book["colour"] = SPINE_COLOURS[i % len(SPINE_COLOURS)]
+        book["anchor"] = f"book-{i + 1}"
+        book["height"] = spine_height(result["size_bytes"], largest)
+        books.append(book)
+    return books
+
+
+def length_rows(books):
+    # One bar per book, scaled to the longest mean in the batch
+    rows = [b for b in books if "sentence_lengths" in b["results"]]
+    longest = max((b["results"]["sentence_lengths"]["mean"] for b in rows), default=0) or 1
+
+    result = []
+    for b in rows:
+        stats = b["results"]["sentence_lengths"]
+        result.append({
+            "book": b,
+            "mean": stats["mean"],
+            "median": stats["median"],
+            "std_dev": stats["std_dev"],
+            "mean_pct": stats["mean"] / longest * 100,
+            "median_pct": stats["median"] / longest * 100,
+        })
+    return result
+
+
+def shared_words(books):
+    # Words that appear in the top 50 of every book, most used first
+    if len(books) < 2:
+        return []
+    word_sets = [{word for word, count in b["results"]["word_frequency"]} for b in books]
+    common = set.intersection(*word_sets)
+
+    totals = {}
+    for word in common:
+        totals[word] = sum(dict(b["results"]["word_frequency"])[word] for b in books)
+    return sorted(totals.items(), key=lambda item: item[1], reverse=True)
+
+
+def build_comparison(books):
+    # Only books that were analysed successfully are compared
+    ok = [b for b in books if b["ok"]]
+    with_words = [b for b in ok if "word_frequency" in b["results"]]
+    with_starts = [b for b in ok if "sentence_starts" in b["results"]]
+
+    return {
+        "length_rows": length_rows(ok),
+        "top_words": [{"book": b, "words": b["results"]["word_frequency"][:10]} for b in with_words],
+        "shared": shared_words(with_words),
+        "openers": [{"book": b, "words": b["results"]["sentence_starts"][:5]} for b in with_starts],
+        "failed_count": len(books) - len(ok),
+    }
