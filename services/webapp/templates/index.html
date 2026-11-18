@@ -22,6 +22,17 @@
     <p class="shelf-empty" id="shelf-empty">Your shelf is empty. Books you add will stand here.</p>
   </div>
 
+  <fieldset class="entries" id="entries" hidden>
+    <legend>Catalogue details <span class="optional">(optional)</span></legend>
+    <p class="entries-note">Title and author are read from Project Gutenberg books automatically, so you can leave them empty. Add a year and genre so the reports can compare decades and genres. Anything you type replaces what was found, and details a book already has in the catalogue are kept.</p>
+    <div class="entry-rows" id="entry-rows"></div>
+  </fieldset>
+  <datalist id="genre-list">
+    <option value="Romance"><option value="Detective"><option value="Social novel">
+    <option value="Gothic"><option value="Modernist"><option value="Short stories">
+    <option value="Coming of age"><option value="Satire">
+  </datalist>
+
   <fieldset class="choices">
     <legend>What should be measured?</legend>
     <label class="choice">

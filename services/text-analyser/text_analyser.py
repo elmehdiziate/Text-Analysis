@@ -120,6 +120,9 @@ D_PATTERN = re.compile(
 )
 
 
+SENTENCE_BUCKETS = [(1, 5), (6, 10), (11, 20), (21, 30), (31, 40), (41, 60), (61, None)]
+
+
 # Functions
 
 def load_text(filename):
@@ -196,6 +199,39 @@ def prepare(text):
     for sentence in sentences:
         result.append(tokenize(sentence))
     return result
+
+
+
+
+def sentence_buckets(lengths):
+    # How many sentences fall in each length range
+    buckets = []
+    for low, high in SENTENCE_BUCKETS:
+        if high is None:
+            label = f"{low}+"
+            count = sum(1 for n in lengths if n >= low)
+        else:
+            label = f"{low}-{high}"
+            count = sum(1 for n in lengths if low <= n <= high)
+        buckets.append({"range": label, "count": count})
+    return buckets
+
+
+def text_stats(sentences):
+    # Style measures stored in the catalogue (A4) for the A5 reports
+    words = list(chain.from_iterable(sentences))
+    counts = Counter(words)
+    lengths = [len(s) for s in sentences if s]
+    return {
+        "word_count": len(words),
+        "sentence_count": len(lengths),
+        "unique_words": len(counts),
+        # words used exactly once: a common measure of vocabulary richness
+        "hapax_count": sum(1 for c in counts.values() if c == 1),
+        "avg_word_length": statistics.mean(len(w) for w in words) if words else 0,
+        "longest_sentence": max(lengths, default=0),
+        "sentence_length_buckets": sentence_buckets(lengths),
+    }
 
 
 

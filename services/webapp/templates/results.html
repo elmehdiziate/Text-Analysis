@@ -28,6 +28,20 @@
   {% else %}
   The file was analysed in <strong>{{ "%.2f"|format(batch.wall_seconds) }} seconds</strong>.
   {% endif %}
+  {% if summary.known and (summary.cached or summary.fresh) %}
+  <span class="timing-cache">
+    {% if not summary.cached %}
+    None of these books were in the catalogue yet, so all {{ summary.fresh }} were analysed and catalogued.
+    {% elif not summary.fresh %}
+    Every book was already in the catalogue, so nothing had to be analysed again,
+    skipping <strong>{{ "%.2f"|format(summary.skipped_seconds) }} seconds</strong> of analysis.
+    {% else %}
+    {{ summary.fresh }} {{ "book was" if summary.fresh == 1 else "books were" }} analysed now and
+    {{ summary.cached }} {{ "was" if summary.cached == 1 else "were" }} taken from the catalogue,
+    skipping <strong>{{ "%.2f"|format(summary.skipped_seconds) }} seconds</strong> of analysis.
+    {% endif %}
+  </span>
+  {% endif %}
   {% if comparison.failed_count %}<span class="timing-warn">{{ comparison.failed_count }} {{ "file" if comparison.failed_count == 1 else "files" }} could not be analysed.</span>{% endif %}
 </p>
 
@@ -36,7 +50,7 @@
   <a class="spine spine-{{ b.colour }}{% if not b.ok %} spine-failed{% endif %}" href="#{{ b.anchor }}"
      style="--h: {{ b.height }}px; --i: {{ loop.index0 }}" title="{{ b.title }}">
     <span class="spine-title">{{ b.title }}</span>
-    {% if b.cached %}<span class="spine-mark" aria-label="from cache">C</span>{% endif %}
+    {% if b.cached %}<span class="spine-ribbon" title="Taken from the catalogue"><span class="visually-hidden">Taken from the catalogue</span></span>{% endif %}
   </a>
   {% endfor %}
 </nav>
@@ -142,7 +156,7 @@
         {% if b.size_bytes %}<span>{{ "%.0f"|format(b.size_bytes / 1024) }} KB</span>{% endif %}
         <span>{{ "%.2f"|format(b.seconds) }} s</span>
         {% if not b.ok %}<span class="status status-failed">Not analysed</span>
-        {% elif b.cached %}<span class="status status-cached">From cache</span>
+        {% elif b.cached %}<span class="status status-cached">From the catalogue</span>
         {% elif b.cached is not none %}<span class="status status-fresh">Freshly analysed</span>{% endif %}
       </span>
     </summary>
@@ -151,6 +165,44 @@
     <p class="notice notice-error">{{ b.error }}</p>
     {% else %}
     <div class="book-body">
+      {% if b.catalogue %}
+      {% set card = b.catalogue %}
+      {% set meta = card.metadata %}
+      <aside class="library-card{% if b.cached %} library-card-stamped{% endif %}" aria-label="Catalogue card">
+        <p class="card-heading">Catalogue card</p>
+        <dl class="card-fields">
+          {% set src = card.metadata_source or {} %}
+          {% for field, label in [("title", "Title"), ("author", "Author"), ("year", "Year"), ("genre", "Genre")] %}
+          <div>
+            <dt>{{ label }}</dt>
+            <dd>
+              {%- if meta[field] -%}
+                {{ meta[field] }}{% if src[field] == "file" %} <span class="source">read from the book</span>{% endif %}
+              {%- elif field == "title" -%}
+                {{ b.title }}
+              {%- else -%}
+                <span class="missing">Not recorded</span>
+              {%- endif -%}
+            </dd>
+          </div>
+          {% endfor %}
+          <div><dt>First catalogued</dt><dd>{{ card.first_seen|catalogue_date }}</dd></div>
+          <div><dt>Times requested</dt><dd>{{ card.times_requested }}</dd></div>
+          {% if b.other_names %}<div><dt>Also uploaded as</dt><dd>{{ b.other_names|join(", ") }}</dd></div>{% endif %}
+          <div><dt>Fingerprint</dt><dd class="hash" title="SHA-256 of the file's bytes: {{ b.hash }}">{{ b.hash[:12] }}…</dd></div>
+        </dl>
+        {% if card.stats %}
+        <p class="card-stats">
+          <span><b>{{ "{:,}".format(card.stats.word_count) }}</b> words</span>
+          <span><b>{{ "{:,}".format(card.stats.unique_words) }}</b> different words</span>
+          <span><b>{{ "{:,}".format(card.stats.hapax_count) }}</b> used only once</span>
+          <span><b>{{ "%.2f"|format(card.stats.avg_word_length) }}</b> letters per word</span>
+          <span><b>{{ "{:,}".format(card.stats.longest_sentence) }}</b> words in the longest sentence</span>
+        </p>
+        {% endif %}
+        {% if b.cached %}<span class="stamp" aria-hidden="true">Catalogued</span>{% endif %}
+      </aside>
+      {% endif %}
       {% if b.results.sentence_lengths %}
       {% set s = b.results.sentence_lengths %}
       <div class="figures">

@@ -21,17 +21,40 @@ def spine_height(size, largest):
     return round(130 + 110 * (size / largest) ** 0.5)
 
 
+def book_title(result):
+    # A title from the catalogue wins over one guessed from the filename
+    catalogue = result.get("catalogue") or {}
+    title = (catalogue.get("metadata") or {}).get("title")
+    return title or display_name(result["filename"])
+
+
 def build_books(results):
     largest = max((r["size_bytes"] for r in results), default=0)
     books = []
     for i, result in enumerate(results):
         book = dict(result)
-        book["title"] = display_name(result["filename"])
+        book["title"] = book_title(result)
         book["colour"] = SPINE_COLOURS[i % len(SPINE_COLOURS)]
         book["anchor"] = f"book-{i + 1}"
         book["height"] = spine_height(result["size_bytes"], largest)
+        # Other names this exact file has been uploaded under
+        catalogue = result.get("catalogue") or {}
+        book["other_names"] = [n for n in catalogue.get("filenames", []) if n != result["filename"]]
         books.append(book)
     return books
+
+
+def cache_summary(books):
+    # How much of the batch came from the catalogue, and how much work that skipped
+    cached = [b for b in books if b["ok"] and b.get("cached")]
+    fresh = [b for b in books if b["ok"] and b.get("cached") is False]
+    skipped = sum((b.get("catalogue") or {}).get("analysis_seconds") or 0 for b in cached)
+    return {
+        "known": any(b.get("cached") is not None for b in books),   # False before A4 is deployed
+        "cached": len(cached),
+        "fresh": len(fresh),
+        "skipped_seconds": skipped,
+    }
 
 
 def length_rows(books):
