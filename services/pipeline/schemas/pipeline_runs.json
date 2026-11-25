@@ -1,0 +1,92 @@
+[
+  {
+    "name": "run_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique ID of the run"
+  },
+  {
+    "name": "trigger",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "scheduled or manual"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "success or failed"
+  },
+  {
+    "name": "started_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "When the run started"
+  },
+  {
+    "name": "finished_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the run finished"
+  },
+  {
+    "name": "watermark_from",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Changes after this time were copied"
+  },
+  {
+    "name": "watermark_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Changes up to this time were copied"
+  },
+  {
+    "name": "books_loaded",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Book rows inserted or updated"
+  },
+  {
+    "name": "new_books",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Books seen for the first time"
+  },
+  {
+    "name": "requests_loaded",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Request rows added"
+  },
+  {
+    "name": "firestore_books",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Books in Firestore (reconciliation check)"
+  },
+  {
+    "name": "warehouse_books",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Books in BigQuery (reconciliation check)"
+  },
+  {
+    "name": "checks_passed",
+    "type": "BOOL",
+    "mode": "NULLABLE",
+    "description": "True if all data quality checks passed"
+  },
+  {
+    "name": "message",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Error or check details"
+  },
+  {
+    "name": "mode",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "incremental or full (full reload repairs gaps)"
+  }
+]

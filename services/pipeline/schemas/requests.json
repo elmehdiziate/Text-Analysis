@@ -1,0 +1,68 @@
+[
+  {
+    "name": "request_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Firestore document ID"
+  },
+  {
+    "name": "file_hash",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Book (books.file_hash)"
+  },
+  {
+    "name": "filename",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name used in this request"
+  },
+  {
+    "name": "size_bytes",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "File size in bytes"
+  },
+  {
+    "name": "cached",
+    "type": "BOOL",
+    "mode": "NULLABLE",
+    "description": "True if served from the cache"
+  },
+  {
+    "name": "seconds",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Time inside the analyser"
+  },
+  {
+    "name": "analyses",
+    "type": "STRING",
+    "mode": "REPEATED",
+    "description": "Analyses requested"
+  },
+  {
+    "name": "batch_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Groups files sent together"
+  },
+  {
+    "name": "batch_size",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Files in the batch"
+  },
+  {
+    "name": "source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "webapp, api or benchmark"
+  },
+  {
+    "name": "requested_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "When the request was made"
+  }
+]

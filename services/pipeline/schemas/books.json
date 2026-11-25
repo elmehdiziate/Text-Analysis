@@ -1,0 +1,152 @@
+[
+  {
+    "name": "file_hash",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "SHA-256 of the file's raw bytes (Firestore document ID)"
+  },
+  {
+    "name": "title",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Title, read from the file or typed by the user"
+  },
+  {
+    "name": "author",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Author, read from the file or typed by the user"
+  },
+  {
+    "name": "year",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Year of first publication (user-entered)"
+  },
+  {
+    "name": "genre",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Genre (user-entered)"
+  },
+  {
+    "name": "title_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "file or user"
+  },
+  {
+    "name": "author_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "file or user"
+  },
+  {
+    "name": "year_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "file or user"
+  },
+  {
+    "name": "genre_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "file or user"
+  },
+  {
+    "name": "filenames",
+    "type": "STRING",
+    "mode": "REPEATED",
+    "description": "Every filename this content was uploaded under"
+  },
+  {
+    "name": "size_bytes",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "File size in bytes"
+  },
+  {
+    "name": "word_count",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Number of words"
+  },
+  {
+    "name": "sentence_count",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Number of sentences"
+  },
+  {
+    "name": "unique_words",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Number of different words"
+  },
+  {
+    "name": "hapax_count",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Words used exactly once"
+  },
+  {
+    "name": "avg_word_length",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Average letters per word"
+  },
+  {
+    "name": "longest_sentence",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Words in the longest sentence"
+  },
+  {
+    "name": "mean_sentence_length",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Mean sentence length in words"
+  },
+  {
+    "name": "median_sentence_length",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Median sentence length in words"
+  },
+  {
+    "name": "std_sentence_length",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Population standard deviation of sentence length"
+  },
+  {
+    "name": "analysis_seconds",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Time the first analysis took"
+  },
+  {
+    "name": "first_seen",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the book was first catalogued"
+  },
+  {
+    "name": "last_seen",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the book was last requested"
+  },
+  {
+    "name": "times_requested",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "How many times the book was submitted"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the pipeline last wrote this row"
+  }
+]

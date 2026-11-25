@@ -1,0 +1,26 @@
+[
+  {
+    "name": "file_hash",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Book (books.file_hash)"
+  },
+  {
+    "name": "bucket_order",
+    "type": "INT64",
+    "mode": "REQUIRED",
+    "description": "Position of the range, for sorting"
+  },
+  {
+    "name": "length_range",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Sentence length range in words, e.g. 6-10"
+  },
+  {
+    "name": "occurrences",
+    "type": "INT64",
+    "mode": "REQUIRED",
+    "description": "Sentences in this range"
+  }
+]

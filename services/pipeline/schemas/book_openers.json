@@ -1,0 +1,26 @@
+[
+  {
+    "name": "file_hash",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Book (books.file_hash)"
+  },
+  {
+    "name": "rank",
+    "type": "INT64",
+    "mode": "REQUIRED",
+    "description": "1 = most common sentence opener"
+  },
+  {
+    "name": "word",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "First word of the sentence"
+  },
+  {
+    "name": "occurrences",
+    "type": "INT64",
+    "mode": "REQUIRED",
+    "description": "Sentences starting with this word"
+  }
+]
