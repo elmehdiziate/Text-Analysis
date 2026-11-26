@@ -13,66 +13,82 @@
 </table>
 {% endmacro %}
 
+{% macro status(b) %}
+{%- if not b.ok %}<span class="status status-failed">Failed</span>
+{%- elif b.cached %}<span class="status status-cached">From catalogue</span>
+{%- elif b.cached is not none %}<span class="status status-fresh">Analysed</span>{% endif -%}
+{% endmacro %}
+
 {% block content %}
 {% set n = books|length %}
-<section class="intro intro-results">
-  <h1>{{ n }} {{ "book" if n == 1 else "books" }} compared</h1>
-  <a class="link-back" href="{{ url_for('index') }}">Analyse other books</a>
+<section class="page-head">
+  <div class="page-head-row">
+    {% set done = n - comparison.failed_count %}
+    <h1>{% if comparison.failed_count %}{{ done }} of {{ n }}{% else %}{{ n }}{% endif %} {{ "book" if n == 1 else "books" }} analysed</h1>
+    <a href="{{ url_for('index') }}">Analyse more books</a>
+  </div>
+
+  <p class="summary">
+    {% if n > 1 %}
+    The batch finished in <strong>{{ "%.2f"|format(batch.wall_seconds) }} s</strong>.
+    Sent one after another, the same requests take <strong>{{ "%.2f"|format(batch.sum_seconds) }} s</strong>,
+    so running them on {{ batch.parallel }} instances at once was <strong>{{ "%.1f"|format(batch.speedup) }}× faster</strong>.
+    {% else %}
+    Finished in <strong>{{ "%.2f"|format(batch.wall_seconds) }} s</strong>.
+    {% endif %}
+    {% if summary.known and summary.cached %}
+    {{ summary.cached }} {{ "book was" if summary.cached == 1 else "books were" }} already in the catalogue,
+    which saved <strong>{{ "%.2f"|format(summary.skipped_seconds) }} s</strong> of analysis.
+    {% endif %}
+    {% if comparison.failed_count %}<span class="summary-warn">{{ comparison.failed_count }} {{ "file" if comparison.failed_count == 1 else "files" }} could not be analysed. The reason is under the book's details below.</span>{% endif %}
+  </p>
+
+  <div class="card index-card">
+  <table class="index">
+    <caption class="visually-hidden">Books in this batch</caption>
+    <thead>
+      <tr><th scope="col">Book</th><th scope="col" class="col-hide">Author</th><th scope="col" class="num col-hide">Words</th><th scope="col" class="num">Time</th><th scope="col">Result</th></tr>
+    </thead>
+    <tbody>
+    {% for b in books %}
+      {% set meta = (b.catalogue or {}).metadata or {} %}
+      {% set stats = (b.catalogue or {}).stats or {} %}
+      <tr>
+        <td><a href="#{{ b.anchor }}">{{ b.title }}</a></td>
+        <td class="col-hide">{{ meta.author or "" }}</td>
+        <td class="num col-hide">{{ "{:,}".format(stats.word_count) if stats.word_count else "" }}</td>
+        <td class="num">{{ "%.2f"|format(b.seconds) }} s</td>
+        <td>{{ status(b) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
 </section>
 
-<p class="timing">
-  {% if n > 1 %}
-  All {{ n }} files were analysed in <strong>{{ "%.2f"|format(batch.wall_seconds) }} seconds</strong>.
-  One after another, the same requests add up to <strong>{{ "%.2f"|format(batch.sum_seconds) }} seconds</strong>,
-  so sending them to {{ batch.parallel }} instances at once was <strong>{{ "%.1f"|format(batch.speedup) }} times faster</strong>.
-  {% else %}
-  The file was analysed in <strong>{{ "%.2f"|format(batch.wall_seconds) }} seconds</strong>.
-  {% endif %}
-  {% if summary.known and (summary.cached or summary.fresh) %}
-  <span class="timing-cache">
-    {% if not summary.cached %}
-    None of these books were in the catalogue yet, so all {{ summary.fresh }} were analysed and catalogued.
-    {% elif not summary.fresh %}
-    Every book was already in the catalogue, so nothing had to be analysed again,
-    skipping <strong>{{ "%.2f"|format(summary.skipped_seconds) }} seconds</strong> of analysis.
-    {% else %}
-    {{ summary.fresh }} {{ "book was" if summary.fresh == 1 else "books were" }} analysed now and
-    {{ summary.cached }} {{ "was" if summary.cached == 1 else "were" }} taken from the catalogue,
-    skipping <strong>{{ "%.2f"|format(summary.skipped_seconds) }} seconds</strong> of analysis.
-    {% endif %}
-  </span>
-  {% endif %}
-  {% if comparison.failed_count %}<span class="timing-warn">{{ comparison.failed_count }} {{ "file" if comparison.failed_count == 1 else "files" }} could not be analysed.</span>{% endif %}
-</p>
-
-<nav class="shelf shelf-results" aria-label="Books in this batch">
-  {% for b in books %}
-  <a class="spine spine-{{ b.colour }}{% if not b.ok %} spine-failed{% endif %}" href="#{{ b.anchor }}"
-     style="--h: {{ b.height }}px; --i: {{ loop.index0 }}" title="{{ b.title }}">
-    <span class="spine-title">{{ b.title }}</span>
-    {% if b.cached %}<span class="spine-ribbon" title="Taken from the catalogue"><span class="visually-hidden">Taken from the catalogue</span></span>{% endif %}
-  </a>
-  {% endfor %}
-</nav>
-
 {% if n > 1 %}
-<section class="panel" aria-labelledby="h-timeline">
-  <h2 id="h-timeline">How the batch ran</h2>
-  <p class="panel-note">Each bar is one request, from the moment it was sent to the moment its result came back. They start together because every file goes to its own analyser instance, so the batch only takes as long as the slowest book.</p>
+<section class="section" aria-labelledby="h-timeline">
+  <h2 id="h-timeline">Request timeline</h2>
+  <p class="note">Each bar runs from the moment a request was sent to the moment its result came back. The bars start together because every file goes to its own instance.</p>
+  <ul class="key" aria-hidden="true">
+    <li><span class="swatch swatch-fresh"></span>Analysed now</li>
+    <li><span class="swatch swatch-cached"></span>From the catalogue</li>
+  </ul>
   <ul class="timeline">
     {% for lane in timeline.lanes %}
     <li class="lane">
       <a class="lane-label" href="#{{ lane.book.anchor }}">{{ lane.book.title }}</a>
       <span class="lane-track">
-        <span class="lane-bar bar-{{ lane.book.colour }}{% if not lane.book.ok %} lane-failed{% endif %}"
-              style="left: {{ lane.left_pct }}%; width: {{ lane.width_pct }}%"></span>
+        <span class="lane-bar{% if not lane.book.ok %} lane-failed{% elif lane.book.cached %} lane-cached{% endif %}"
+              style="left: {{ lane.left_pct }}%; width: {{ lane.width_pct }}%"
+              title="{{ lane.book.title }}: {{ '%.2f'|format(lane.seconds) }} s{% if lane.book.cached %}, from the catalogue{% endif %}"></span>
         <span class="lane-time" style="left: calc({{ lane.left_pct + lane.width_pct }}% + 6px)">{{ "%.2f"|format(lane.seconds) }} s</span>
       </span>
     </li>
     {% endfor %}
   </ul>
   <div class="axis" aria-hidden="true">
-    <span class="axis-spacer"></span>
+    <span></span>
     <span class="axis-track">
       {% for tick in timeline.ticks %}<span class="tick" style="left: {{ tick.pct }}%">{{ tick.label }}</span>{% endfor %}
     </span>
@@ -81,21 +97,21 @@
 {% endif %}
 
 {% if comparison.length_rows %}
-<section class="panel" aria-labelledby="h-lengths">
+<section class="section" aria-labelledby="h-lengths">
   <h2 id="h-lengths">Sentence length</h2>
-  <p class="panel-note">Bars show the mean. The dark tick marks the median, which one very long sentence cannot pull up.</p>
+  <p class="note">Bars show the mean number of words per sentence. The black tick is the median, which a few very long sentences cannot pull up.</p>
   <ul class="bars">
     {% for row in comparison.length_rows %}
     <li class="bar-row">
       <a class="bar-label" href="#{{ row.book.anchor }}">{{ row.book.title }}</a>
       <span class="bar-track">
-        <span class="bar bar-{{ row.book.colour }}" style="width: {{ row.mean_pct }}%"></span>
+        <span class="bar" style="width: {{ row.mean_pct }}%"></span>
         <span class="bar-median" style="left: {{ row.median_pct }}%"></span>
       </span>
       <span class="bar-values">
         <span><b>{{ "%.1f"|format(row.mean) }}</b> mean</span>
         <span><b>{{ "%g"|format(row.median) }}</b> median</span>
-        <span><b>{{ "%.1f"|format(row.std_dev) }}</b> std dev</span>
+        <span><b>{{ "%.1f"|format(row.std_dev) }}</b> SD</span>
       </span>
     </li>
     {% endfor %}
@@ -104,13 +120,13 @@
 {% endif %}
 
 {% if comparison.top_words %}
-<section class="panel" aria-labelledby="h-words">
-  <h2 id="h-words">Most used words</h2>
-  <p class="panel-note">The ten most frequent words in each book, with stop words removed.</p>
+<section class="section" aria-labelledby="h-words">
+  <h2 id="h-words">Most frequent words</h2>
+  <p class="note">The ten most used words in each book, without stop words.</p>
   <div class="columns">
     {% for col in comparison.top_words %}
     <div class="column">
-      <h3 class="column-title column-{{ col.book.colour }}"><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
+      <h3><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
       <ol class="wordlist">
         {% for word, count in col.words %}<li><span>{{ word }}</span><span class="num">{{ "{:,}".format(count) }}</span></li>{% endfor %}
       </ol>
@@ -118,24 +134,24 @@
     {% endfor %}
   </div>
   {% if comparison.shared %}
-  <h3 class="shared-title">In every book's top 50</h3>
-  <p class="shared">
-    {% for word, total in comparison.shared %}<span class="tag">{{ word }} <span class="num">{{ "{:,}".format(total) }}</span></span>{% endfor %}
+  <h3 class="shared-title">In the top 50 of every book</h3>
+  <p class="chips">
+    {% for word, total in comparison.shared %}<span class="chip">{{ word }}<span class="num">{{ "{:,}".format(total) }}</span></span>{% endfor %}
   </p>
   {% elif comparison.top_words|length > 1 %}
-  <p class="panel-note">No word appears in the top 50 of every book.</p>
+  <p class="note shared-title">No word is in the top 50 of every book.</p>
   {% endif %}
 </section>
 {% endif %}
 
 {% if comparison.openers %}
-<section class="panel" aria-labelledby="h-openers">
-  <h2 id="h-openers">How sentences begin</h2>
-  <p class="panel-note">The five most common first words in each book. Stop words are kept here on purpose.</p>
+<section class="section" aria-labelledby="h-openers">
+  <h2 id="h-openers">Sentence openers</h2>
+  <p class="note">The five most common first words in each book. Stop words are kept here, because how sentences start is part of the style.</p>
   <div class="columns">
     {% for col in comparison.openers %}
     <div class="column">
-      <h3 class="column-title column-{{ col.book.colour }}"><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
+      <h3><a href="#{{ col.book.anchor }}">{{ col.book.title }}</a></h3>
       <ol class="wordlist">
         {% for word, count in col.words %}<li><span>{{ word }}</span><span class="num">{{ "{:,}".format(count) }}</span></li>{% endfor %}
       </ol>
@@ -145,19 +161,18 @@
 </section>
 {% endif %}
 
-<section class="books" aria-labelledby="h-books">
-  <h2 id="h-books">Book by book</h2>
+<section class="section" aria-labelledby="h-books">
+  <h2 id="h-books">Book details</h2>
+  <p class="note">Catalogue details, statistics and full word lists for each book.</p>
   {% for b in books %}
-  <details class="book book-{{ b.colour }}{% if not b.ok %} book-failed{% endif %}" id="{{ b.anchor }}" {% if not b.ok %}open{% endif %}>
+  <details class="book" id="{{ b.anchor }}" {% if not b.ok %}open{% endif %}>
     <summary>
       <span class="book-title">{{ b.title }}</span>
       <span class="book-meta">
         <span>{{ b.filename }}</span>
         {% if b.size_bytes %}<span>{{ "%.0f"|format(b.size_bytes / 1024) }} KB</span>{% endif %}
         <span>{{ "%.2f"|format(b.seconds) }} s</span>
-        {% if not b.ok %}<span class="status status-failed">Not analysed</span>
-        {% elif b.cached %}<span class="status status-cached">From the catalogue</span>
-        {% elif b.cached is not none %}<span class="status status-fresh">Freshly analysed</span>{% endif %}
+        {{ status(b) }}
       </span>
     </summary>
 
@@ -168,47 +183,40 @@
       {% if b.catalogue %}
       {% set card = b.catalogue %}
       {% set meta = card.metadata %}
-      <aside class="library-card{% if b.cached %} library-card-stamped{% endif %}" aria-label="Catalogue card">
-        <p class="card-heading">Catalogue card</p>
-        <dl class="card-fields">
-          {% set src = card.metadata_source or {} %}
-          {% for field, label in [("title", "Title"), ("author", "Author"), ("year", "Year"), ("genre", "Genre")] %}
-          <div>
-            <dt>{{ label }}</dt>
-            <dd>
-              {%- if meta[field] -%}
-                {{ meta[field] }}{% if src[field] == "file" %} <span class="source">read from the book</span>{% endif %}
-              {%- elif field == "title" -%}
-                {{ b.title }}
-              {%- else -%}
-                <span class="missing">Not recorded</span>
-              {%- endif -%}
-            </dd>
-          </div>
-          {% endfor %}
-          <div><dt>First catalogued</dt><dd>{{ card.first_seen|catalogue_date }}</dd></div>
-          <div><dt>Times requested</dt><dd>{{ card.times_requested }}</dd></div>
-          {% if b.other_names %}<div><dt>Also uploaded as</dt><dd>{{ b.other_names|join(", ") }}</dd></div>{% endif %}
-          <div><dt>Fingerprint</dt><dd class="hash" title="SHA-256 of the file's bytes: {{ b.hash }}">{{ b.hash[:12] }}…</dd></div>
-        </dl>
-        {% if card.stats %}
-        <p class="card-stats">
-          <span><b>{{ "{:,}".format(card.stats.word_count) }}</b> words</span>
-          <span><b>{{ "{:,}".format(card.stats.unique_words) }}</b> different words</span>
-          <span><b>{{ "{:,}".format(card.stats.hapax_count) }}</b> used only once</span>
-          <span><b>{{ "%.2f"|format(card.stats.avg_word_length) }}</b> letters per word</span>
-          <span><b>{{ "{:,}".format(card.stats.longest_sentence) }}</b> words in the longest sentence</span>
-        </p>
-        {% endif %}
-        {% if b.cached %}<span class="stamp" aria-hidden="true">Catalogued</span>{% endif %}
-      </aside>
+      {% set src = card.metadata_source or {} %}
+      <dl class="details">
+        {% for field, label in [("title", "Title"), ("author", "Author"), ("year", "Year"), ("genre", "Genre")] %}
+        <div>
+          <dt>{{ label }}</dt>
+          <dd>
+            {%- if meta[field] -%}
+              {{ meta[field] }}{% if src[field] == "file" %}<span class="source">from the file</span>{% endif %}
+            {%- elif field == "title" -%}
+              {{ b.title }}
+            {%- else -%}
+              <span class="missing">Not given</span>
+            {%- endif -%}
+          </dd>
+        </div>
+        {% endfor %}
+        <div><dt>First analysed</dt><dd>{{ card.first_seen|catalogue_date }}</dd></div>
+        <div><dt>Times requested</dt><dd>{{ card.times_requested }}</dd></div>
+        {% if b.other_names %}<div><dt>Also uploaded as</dt><dd>{{ b.other_names|join(", ") }}</dd></div>{% endif %}
+        <div><dt>SHA-256</dt><dd class="hash" title="{{ b.hash }}">{{ b.hash[:16] }}</dd></div>
+      </dl>
       {% endif %}
-      {% if b.results.sentence_lengths %}
+      {% set stats = (b.catalogue or {}).stats %}
       {% set s = b.results.sentence_lengths %}
+      {% if stats or s %}
       <div class="figures">
-        <p><b>{{ "%.1f"|format(s.mean) }}</b> words per sentence on average</p>
-        <p><b>{{ "%g"|format(s.median) }}</b> words in the median sentence</p>
-        <p><b>{{ "%.1f"|format(s.std_dev) }}</b> words standard deviation</p>
+        {% if stats %}
+        <p><b>{{ "{:,}".format(stats.word_count) }}</b> words</p>
+        <p><b>{{ "{:,}".format(stats.unique_words) }}</b> different words</p>
+        <p><b>{{ "{:,}".format(stats.hapax_count) }}</b> used once</p>
+        <p><b>{{ "%.2f"|format(stats.avg_word_length) }}</b> letters per word</p>
+        {% endif %}
+        {% if s %}<p><b>{{ "%.1f"|format(s.mean) }}</b> words per sentence (median <b>{{ "%g"|format(s.median) }}</b>)</p>{% endif %}
+        {% if stats %}<p><b>{{ "{:,}".format(stats.longest_sentence) }}</b> words in the longest sentence</p>{% endif %}
       </div>
       {% endif %}
       <div class="book-tables">

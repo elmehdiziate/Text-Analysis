@@ -2,66 +2,98 @@
 {% block title %}Shelfmark: analyse books{% endblock %}
 
 {% block content %}
-<section class="intro">
-  <h1>Put your books side by side</h1>
-  <p class="lede">Upload plain-text books. Each file is analysed on its own cloud instance at the same time, then everything is compared on one page.</p>
+<section class="page-head">
+  <h1>Analyse books</h1>
+  <p class="lede">Upload plain-text books (.txt, up to 30 MB in total). Each file goes to its own analyser instance, so a batch takes about as long as its largest book.</p>
 </section>
 
 {% if error %}
 <p class="notice notice-error" role="alert">{{ error }}</p>
 {% endif %}
 
-<form class="upload" method="post" action="{{ url_for('analyse') }}" enctype="multipart/form-data" id="upload-form">
-  <label class="dropzone" id="dropzone">
-    <input type="file" name="files" id="files" multiple accept=".txt,text/plain">
-    <span class="dropzone-main">Drop .txt files here</span>
-    <span class="dropzone-sub">or <u>choose files</u> from your computer</span>
-  </label>
+<form class="workspace" method="post" action="{{ url_for('analyse') }}" enctype="multipart/form-data" id="upload-form">
+  <div class="card upload-card">
+    <label class="dropzone" id="dropzone">
+      <input type="file" name="files" id="files" multiple accept=".txt,text/plain">
+      <svg class="drop-icon" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="drop-page" d="M16 6h22l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+        <path class="drop-fold" d="M38 6v10a2 2 0 0 0 2 2h10"/>
+        <path class="drop-line" d="M22 28h20"/>
+        <path class="drop-line" d="M22 35h20"/>
+        <path class="drop-line" d="M22 42h13"/>
+        <g class="drop-arrow">
+          <circle cx="46" cy="46" r="11"/>
+          <path d="M46 52V40m-5 5 5-5 5 5"/>
+        </g>
+      </svg>
+      <span class="dropzone-main" id="drop-text">Drop .txt files here or <u>choose files</u></span>
+      <span class="dropzone-sub">Project Gutenberg books work best: their title and author are read from the file.</span>
+    </label>
+    <p class="drop-skipped" id="drop-skipped" role="status" hidden></p>
 
-  <div class="shelf shelf-preview" id="shelf" aria-live="polite">
-    <p class="shelf-empty" id="shelf-empty">Your shelf is empty. Books you add will stand here.</p>
+    <div class="files-block" id="entries" hidden>
+      <div class="files-head">
+        <h2 class="card-title">Files <span class="files-summary" id="files-summary"></span></h2>
+        <button class="text-button" type="button" id="clear">Remove all</button>
+      </div>
+      <table class="files">
+        <caption class="visually-hidden">Files to analyse, with optional catalogue details</caption>
+        <thead>
+          <tr>
+            <th scope="col">File</th><th scope="col">Title</th><th scope="col">Author</th>
+            <th scope="col" class="col-year">Year</th><th scope="col">Genre</th><th scope="col"><span class="visually-hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody id="entry-rows"></tbody>
+      </table>
+      <p class="files-note">All details are optional. A blank title or author is filled in from the book; a book already in the catalogue keeps the details it has.</p>
+    </div>
+    <datalist id="genre-list">
+      <option value="Romance"><option value="Detective"><option value="Social novel">
+      <option value="Gothic"><option value="Modernist"><option value="Short stories">
+      <option value="Coming of age"><option value="Satire">
+    </datalist>
   </div>
 
-  <fieldset class="entries" id="entries" hidden>
-    <legend>Catalogue details <span class="optional">(optional)</span></legend>
-    <p class="entries-note">Title and author are read from Project Gutenberg books automatically, so you can leave them empty. Add a year and genre so the reports can compare decades and genres. Anything you type replaces what was found, and details a book already has in the catalogue are kept.</p>
-    <div class="entry-rows" id="entry-rows"></div>
-  </fieldset>
-  <datalist id="genre-list">
-    <option value="Romance"><option value="Detective"><option value="Social novel">
-    <option value="Gothic"><option value="Modernist"><option value="Short stories">
-    <option value="Coming of age"><option value="Satire">
-  </datalist>
+  <div class="side-column">
+    <fieldset class="card measures">
+      <legend class="card-title">Measures</legend>
+      <label class="toggle">
+        <input type="checkbox" name="analyses" value="word_frequency" checked>
+        <span class="toggle-text"><span class="toggle-name">Word frequency</span><span class="toggle-help">Top 50 words, stop words removed</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" name="analyses" value="sentence_starts" checked>
+        <span class="toggle-text"><span class="toggle-name">Sentence openers</span><span class="toggle-help">Top 30 first words</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" name="analyses" value="sentence_lengths" checked>
+        <span class="toggle-text"><span class="toggle-name">Sentence length</span><span class="toggle-help">Mean, median and spread</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </fieldset>
 
-  <fieldset class="choices">
-    <legend>What should be measured?</legend>
-    <label class="choice">
-      <input type="checkbox" name="analyses" value="word_frequency" checked>
-      <span class="choice-body">
-        <span class="choice-title">Word frequency</span>
-        <span class="choice-text">The 50 most used words, leaving out common stop words</span>
-      </span>
-    </label>
-    <label class="choice">
-      <input type="checkbox" name="analyses" value="sentence_starts" checked>
-      <span class="choice-body">
-        <span class="choice-title">Sentence openers</span>
-        <span class="choice-text">The 30 words sentences most often begin with</span>
-      </span>
-    </label>
-    <label class="choice">
-      <input type="checkbox" name="analyses" value="sentence_lengths" checked>
-      <span class="choice-body">
-        <span class="choice-title">Sentence length</span>
-        <span class="choice-text">Mean, median and spread, counted in words</span>
-      </span>
-    </label>
-  </fieldset>
-
-  <button class="button" type="submit" id="submit">Analyse books</button>
+    <section class="card batch" aria-labelledby="h-batch">
+      <h2 class="card-title" id="h-batch">This batch</h2>
+      <dl class="batch-stats">
+        <div><dt>Files</dt><dd id="stat-files">0</dd></div>
+        <div><dt>Instances</dt><dd id="stat-instances">0</dd></div>
+        <div class="stat-wide"><dt>Largest file, sets the batch time</dt><dd id="stat-largest">None yet</dd></div>
+      </dl>
+      <span class="limit-track" aria-hidden="true"><span class="limit-fill" id="limit-fill"></span></span>
+      <p class="limit-note" id="limit-note">0 MB of the 30 MB limit</p>
+      <button class="button button-block" type="submit" id="submit">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="submit-text">Analyse books</span>
+      </button>
+      <p class="submit-hint" id="submit-hint" role="status">Choose at least one file.</p>
+    </section>
+  </div>
 </form>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='upload.js') }}"></script>
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
 {% endblock %}

@@ -3,28 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e293b">
   <title>{% block title %}Shelfmark{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="masthead">
-    <a class="wordmark" href="{{ url_for('index') }}">Shelfmark</a>
-    <nav class="nav" aria-label="Main">
-      <a href="{{ url_for('index') }}" {% if request.endpoint in ['index', 'analyse'] %}aria-current="page"{% endif %}>Analyse</a>
-      {% block nav_extra %}{% endblock %}
-    </nav>
-  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index') }}">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="4" height="16" rx="1"/>
+          <rect x="9" y="7" width="4" height="13" rx="1"/>
+          <rect x="15.5" y="5" width="4" height="15" rx="1" transform="rotate(-12 17.5 12.5)"/>
+        </svg>
+        Shelfmark
+      </a>
 
-  <main class="page">
-    {% block content %}{% endblock %}
-  </main>
+      <nav class="side-nav" aria-label="Main">
+        <a href="{{ url_for('index') }}" {% if request.endpoint in ['index', 'analyse'] %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          Analyse
+        </a>
+        <a href="{{ url_for('insights') }}" {% if request.endpoint == 'insights' %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5m5 5V7m5 9v-8"/></svg>
+          Library statistics
+        </a>
+        {% block nav_extra %}{% endblock %}
+      </nav>
 
-  <footer class="colophon">
-    <p>Each file is analysed by its own Cloud Run instance in europe-west2.</p>
-  </footer>
+      <p class="sidebar-foot">Runs on Cloud Run and BigQuery in europe-west2</p>
+    </aside>
+
+    <div class="main">
+      <main class="page">
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="colophon">
+        <p>Shelfmark, a text analysis service on Google Cloud. COMM034 coursework.</p>
+      </footer>
+    </div>
+  </div>
   {% block scripts %}{% endblock %}
 </body>
 </html>

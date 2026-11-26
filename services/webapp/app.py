@@ -4,6 +4,8 @@ from flask import Flask, render_template, request
 
 from analyser_client import ANALYSES, analyse_batch
 from compare import build_books, build_comparison, build_timeline, cache_summary
+from reports import library_report
+
 
 
 app = Flask(__name__)
@@ -64,6 +66,16 @@ def analyse():
                            timeline=build_timeline(books, batch["wall_seconds"]),
                            summary=cache_summary(books))
 
+
+@app.get("/insights")
+def insights():
+    # Library-wide statistics, read from the BigQuery warehouse
+    try:
+        report = library_report()
+    except Exception as error:
+        print(f"BigQuery unavailable: {error}")
+        return render_template("insights.html", report=None), 503
+    return render_template("insights.html", report=report)
 
 @app.errorhandler(413)
 def too_large(error):

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Shelfmark: library statistics{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <h1>Library statistics</h1>
+  {% if report and report.library.books %}
+  {% set lib = report.library %}
+  <p class="lede">
+    <b>{{ "{:,}".format(lib.books) }}</b> books by <b>{{ lib.authors }}</b> authors, <b>{{ "{:,}".format(lib.words) }}</b> words in total.
+    The figures come from the BigQuery warehouse, which is updated every hour{% if report.refreshed %}; the last update was on {{ report.refreshed.isoformat()|catalogue_date }}{% endif %}.
+  </p>
+  {% else %}
+  <p class="lede">Statistics across every book analysed with Shelfmark, read from the BigQuery warehouse.</p>
+  {% endif %}
+</section>
+
+{% if not report %}
+<p class="notice notice-error" role="alert">The statistics cannot be loaded because the warehouse did not respond. Reload the page in a minute.</p>
+
+{% elif not report.library.books %}
+<p class="notice">No books yet. <a href="{{ url_for('index') }}">Analyse a book</a> and it appears here after the next hourly update.</p>
+
+{% else %}
+<section class="section" aria-labelledby="h-authors">
+  <h2 id="h-authors">Sentence length and vocabulary by author</h2>
+  <p class="note">Bars show the average sentence length across an author's books. Richness is the number of different words divided by the square root of the total (Guiraud's index), so long and short books compare fairly.</p>
+  <ul class="bars">
+    {% for a in report.authors %}
+    <li class="bar-row">
+      <span class="bar-label">{{ a.author_name }}</span>
+      <span class="bar-track"><span class="bar" style="width: {{ a.width }}%" title="{{ a.author_name }}: {{ '%.1f'|format(a.mean_sentence_length) }} words per sentence"></span></span>
+      <span class="bar-values">
+        <span><b>{{ "%.1f"|format(a.mean_sentence_length) }}</b> words</span>
+        <span>richness <b>{{ "%.1f"|format(a.richness) }}</b></span>
+        <span>{{ a.books }} {{ "book" if a.books == 1 else "books" }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if report.cards %}
+<section class="section" aria-labelledby="h-words">
+  <h2 id="h-words">Distinctive words by author</h2>
+  <p class="note">Words an author uses much more than the others, scored with TF-IDF, treating each author's books as one document. Most are names of characters and places.</p>
+  <dl class="author-words">
+    {% for card in report.cards %}
+    <div><dt>{{ card.author }}</dt><dd>{{ card.words|join(", ") }}</dd></div>
+    {% endfor %}
+  </dl>
+</section>
+{% endif %}
+
+{% if report.similar %}
+<section class="section" aria-labelledby="h-similar">
+  <h2 id="h-similar">Closest book by vocabulary</h2>
+  <p class="note">For each book, the other book with the most similar word profile: cosine similarity of TF-IDF weights, from 0 (no words in common) to 1 (the same profile).</p>
+  <ul class="bars bars-pair">
+    {% for s in report.similar %}
+    <li class="bar-row">
+      <span class="bar-label" title="{{ s.book_title }}">{{ s.book_title }}</span>
+      <span class="bar-track"><span class="bar" style="width: {{ 100 * s.similarity }}%"></span></span>
+      <span class="bar-values"><span class="bar-other" title="{{ s.other_title }}"><b>{{ "%.2f"|format(s.similarity) }}</b> {{ s.other_title }}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if report.decades %}
+<section class="section" aria-labelledby="h-decades">
+  <h2 id="h-decades">Sentence length by decade of publication</h2>
+  <p class="note">Books with a known year only. Each decade holds one or two authors here, so the trend mixes the effect of the period with the effect of the writer.</p>
+  <ul class="bars">
+    {% for d in report.decades %}
+    <li class="bar-row" title="{{ d.titles }}">
+      <span class="bar-label">{{ d.decade }}s</span>
+      <span class="bar-track"><span class="bar" style="width: {{ d.width }}%"></span></span>
+      <span class="bar-values">
+        <span><b>{{ "%.1f"|format(d.mean_sentence_length) }}</b> words</span>
+        <span>{{ d.books }} {{ "book" if d.books == 1 else "books" }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="section-pair">
+  <section class="section" aria-labelledby="h-openers">
+    <h2 id="h-openers">Most common sentence openers</h2>
+    <p class="note">First words of sentences across every book.</p>
+    <ol class="wordlist">
+      {% for o in report.openers %}
+      <li><span>{{ o.word }}</span><span class="num">{{ "{:,}".format(o.occurrences) }}</span></li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="h-activity">
+    <h2 id="h-activity">Submissions in the last 14 days</h2>
+    <p class="note">{{ "%.0f"|format(100 * (report.library.hit_rate or 0)) }}% of all {{ report.library.requests }} submissions were answered from the catalogue without analysing the book again.</p>
+    <ul class="key" aria-hidden="true">
+      <li><span class="swatch swatch-fresh"></span>Analysed</li>
+      <li><span class="swatch swatch-cached"></span>From the catalogue</li>
+    </ul>
+    <ol class="activity">
+      {% for day in report.activity %}
+      <li class="activity-day" title="{{ day.day.day }} {{ day.day.strftime('%b') }}: {{ day.analysed }} analysed, {{ day.from_cache }} from the catalogue">
+        <span class="activity-stack">
+          {% if day.analysed %}<span class="activity-fresh" style="height: {{ day.analysed_height }}%"></span>{% endif %}
+          {% if day.from_cache %}<span class="activity-cached" style="height: {{ day.cache_height }}%"></span>{% endif %}
+        </span>
+        <span class="activity-label">{{ day.day.day }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+
+<p class="query-note">This page ran {{ report.queries }} BigQuery queries that scanned {{ "%.1f"|format(report.megabytes) }} MB. Results are reused for five minutes.</p>
+{% endif %}
+{% endblock %}
