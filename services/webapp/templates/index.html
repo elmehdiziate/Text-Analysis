@@ -1,11 +1,14 @@
 {% extends "base.html" %}
+{% import "macros.html" as ui %}
 {% block title %}Shelfmark: analyse books{% endblock %}
+{% block heading %}Analyse books{% endblock %}
+{% block subheading %}<p class="subtitle">Upload plain-text books. Each file goes to its own analyser instance, so a batch takes about as long as its largest book.</p>{% endblock %}
+{% block actions %}
+<span class="pill">{{ ui.icon("files") }} .txt, up to 30 MB</span>
+<span class="pill">{{ ui.icon("server") }} Up to 15 in parallel</span>
+{% endblock %}
 
 {% block content %}
-<section class="page-head">
-  <h1>Analyse books</h1>
-  <p class="lede">Upload plain-text books (.txt, up to 30 MB in total). Each file goes to its own analyser instance, so a batch takes about as long as its largest book.</p>
-</section>
 
 {% if error %}
 <p class="notice notice-error" role="alert">{{ error }}</p>
@@ -33,7 +36,7 @@
 
     <div class="files-block" id="entries" hidden>
       <div class="files-head">
-        <h2 class="card-title">Files <span class="files-summary" id="files-summary"></span></h2>
+        <h2 class="card-title"><span class="icon-tile icon-tile-sm">{{ ui.icon("files") }}</span>Files <span class="files-summary" id="files-summary"></span></h2>
         <button class="text-button" type="button" id="clear">Remove all</button>
       </div>
       <table class="files">
@@ -57,7 +60,7 @@
 
   <div class="side-column">
     <fieldset class="card measures">
-      <legend class="card-title">Measures</legend>
+      <legend class="card-title"><span class="icon-tile icon-tile-sm">{{ ui.icon("sliders") }}</span>Measures</legend>
       <label class="toggle">
         <input type="checkbox" name="analyses" value="word_frequency" checked>
         <span class="toggle-text"><span class="toggle-name">Word frequency</span><span class="toggle-help">Top 50 words, stop words removed</span></span>
@@ -76,7 +79,7 @@
     </fieldset>
 
     <section class="card batch" aria-labelledby="h-batch">
-      <h2 class="card-title" id="h-batch">This batch</h2>
+      <h2 class="card-title" id="h-batch"><span class="icon-tile icon-tile-sm">{{ ui.icon("bolt") }}</span>This batch</h2>
       <dl class="batch-stats">
         <div><dt>Files</dt><dd id="stat-files">0</dd></div>
         <div><dt>Instances</dt><dd id="stat-instances">0</dd></div>

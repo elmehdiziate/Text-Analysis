@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "macros.html" as ui %}
 {% block title %}Shelfmark: results{% endblock %}
 
 {% macro words_table(rows, label) %}
@@ -19,31 +20,29 @@
 {%- elif b.cached is not none %}<span class="status status-fresh">Analysed</span>{% endif -%}
 {% endmacro %}
 
+{% block heading %}{% set n = books|length %}{% set failed = comparison.failed_count %}{% set done = n - failed %}{% if failed %}{{ done }} of {{ n }}{% else %}{{ n }}{% endif %} {{ "book" if n == 1 else "books" }} analysed{% endblock %}
+{% block subheading %}<p class="subtitle">Results for this batch. Select a book to see its catalogue details and full word lists.</p>{% endblock %}
+{% block actions %}<a class="button button-small" href="{{ url_for('index') }}">{{ ui.icon("upload") }} Analyse more books</a>{% endblock %}
+
 {% block content %}
-{% set n = books|length %}
-<section class="page-head">
-  <div class="page-head-row">
-    {% set done = n - comparison.failed_count %}
-    <h1>{% if comparison.failed_count %}{{ done }} of {{ n }}{% else %}{{ n }}{% endif %} {{ "book" if n == 1 else "books" }} analysed</h1>
-    <a href="{{ url_for('index') }}">Analyse more books</a>
-  </div>
+{% set n = books|length %}{% set failed = comparison.failed_count %}{% set done = n - failed %}
+{% if failed %}
+<p class="notice notice-error" role="alert">{{ failed }} {{ "file" if failed == 1 else "files" }} could not be analysed. The reason is under the book's details below.</p>
+{% endif %}
 
-  <p class="summary">
-    {% if n > 1 %}
-    The batch finished in <strong>{{ "%.2f"|format(batch.wall_seconds) }} s</strong>.
-    Sent one after another, the same requests take <strong>{{ "%.2f"|format(batch.sum_seconds) }} s</strong>,
-    so running them on {{ batch.parallel }} instances at once was <strong>{{ "%.1f"|format(batch.speedup) }}× faster</strong>.
-    {% else %}
-    Finished in <strong>{{ "%.2f"|format(batch.wall_seconds) }} s</strong>.
-    {% endif %}
-    {% if summary.known and summary.cached %}
-    {{ summary.cached }} {{ "book was" if summary.cached == 1 else "books were" }} already in the catalogue,
-    which saved <strong>{{ "%.2f"|format(summary.skipped_seconds) }} s</strong> of analysis.
-    {% endif %}
-    {% if comparison.failed_count %}<span class="summary-warn">{{ comparison.failed_count }} {{ "file" if comparison.failed_count == 1 else "files" }} could not be analysed. The reason is under the book's details below.</span>{% endif %}
-  </p>
+<div class="kpis">
+  {{ ui.kpi("clock", "Batch time", "%.2f s"|format(batch.wall_seconds),
+            ("%.1f× faster than one by one"|format(batch.speedup)) if n > 1 else "a single book") }}
+  {{ ui.kpi("check", "Analysed", done ~ " of " ~ n,
+            (failed ~ " failed") if failed else "no failures", "danger" if failed else "") }}
+  {{ ui.kpi("database", "From the catalogue", summary.cached if summary.known else "0",
+            ("saved %.2f s of analysis"|format(summary.skipped_seconds)) if summary.known and summary.cached else "nothing reused", "cached") }}
+  {{ ui.kpi("server", "Instances", batch.parallel, "one per file, at the same time") }}
+</div>
 
-  <div class="card index-card">
+<section class="section" aria-labelledby="h-index">
+  {{ ui.card_head("files", "Books in this batch", "h-index") }}
+  <div class="table-scroll">
   <table class="index">
     <caption class="visually-hidden">Books in this batch</caption>
     <thead>
@@ -68,8 +67,7 @@
 
 {% if n > 1 %}
 <section class="section" aria-labelledby="h-timeline">
-  <h2 id="h-timeline">Request timeline</h2>
-  <p class="note">Each bar runs from the moment a request was sent to the moment its result came back. The bars start together because every file goes to its own instance.</p>
+  {{ ui.card_head("clock", "Request timeline", "h-timeline", "Each bar runs from when a request was sent to when its result came back. The bars start together because every file goes to its own instance.") }}
   <ul class="key" aria-hidden="true">
     <li><span class="swatch swatch-fresh"></span>Analysed now</li>
     <li><span class="swatch swatch-cached"></span>From the catalogue</li>
@@ -98,8 +96,7 @@
 
 {% if comparison.length_rows %}
 <section class="section" aria-labelledby="h-lengths">
-  <h2 id="h-lengths">Sentence length</h2>
-  <p class="note">Bars show the mean number of words per sentence. The black tick is the median, which a few very long sentences cannot pull up.</p>
+  {{ ui.card_head("lines", "Sentence length", "h-lengths", "Mean words per sentence. The black tick is the median, which a few very long sentences cannot pull up.") }}
   <ul class="bars">
     {% for row in comparison.length_rows %}
     <li class="bar-row">
@@ -121,8 +118,7 @@
 
 {% if comparison.top_words %}
 <section class="section" aria-labelledby="h-words">
-  <h2 id="h-words">Most frequent words</h2>
-  <p class="note">The ten most used words in each book, without stop words.</p>
+  {{ ui.card_head("type", "Most frequent words", "h-words", "The ten most used words in each book, without stop words.") }}
   <div class="columns">
     {% for col in comparison.top_words %}
     <div class="column">
@@ -146,8 +142,7 @@
 
 {% if comparison.openers %}
 <section class="section" aria-labelledby="h-openers">
-  <h2 id="h-openers">Sentence openers</h2>
-  <p class="note">The five most common first words in each book. Stop words are kept here, because how sentences start is part of the style.</p>
+  {{ ui.card_head("quote", "Sentence openers", "h-openers", "The five most common first words in each book. Stop words are kept, because how sentences start is part of the style.") }}
   <div class="columns">
     {% for col in comparison.openers %}
     <div class="column">
@@ -162,8 +157,7 @@
 {% endif %}
 
 <section class="section" aria-labelledby="h-books">
-  <h2 id="h-books">Book details</h2>
-  <p class="note">Catalogue details, statistics and full word lists for each book.</p>
+  {{ ui.card_head("book", "Book details", "h-books", "Catalogue details, statistics and full word lists for each book.") }}
   {% for b in books %}
   <details class="book" id="{{ b.anchor }}" {% if not b.ok %}open{% endif %}>
     <summary>

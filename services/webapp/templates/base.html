@@ -1,3 +1,4 @@
+{% import "macros.html" as ui %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -24,20 +25,29 @@
 
       <nav class="side-nav" aria-label="Main">
         <a href="{{ url_for('index') }}" {% if request.endpoint in ['index', 'analyse'] %}aria-current="page"{% endif %}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-          Analyse
+          {{ ui.icon("upload") }} Analyse
         </a>
         <a href="{{ url_for('insights') }}" {% if request.endpoint == 'insights' %}aria-current="page"{% endif %}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5m5 5V7m5 9v-8"/></svg>
-          Library statistics
+          {{ ui.icon("chart") }} Library statistics
         </a>
         {% block nav_extra %}{% endblock %}
       </nav>
 
-      <p class="sidebar-foot">Runs on Cloud Run and BigQuery in europe-west2</p>
+      <div class="sidebar-foot">
+        <p class="foot-line">{{ ui.icon("globe") }} Cloud Run, europe-west2</p>
+        <p class="foot-line">{{ ui.icon("database") }} Firestore and BigQuery</p>
+      </div>
     </aside>
 
     <div class="main">
+      <header class="topbar">
+        <div class="topbar-text">
+          <h1>{% block heading %}Shelfmark{% endblock %}</h1>
+          {% block subheading %}{% endblock %}
+        </div>
+        <div class="topbar-actions">{% block actions %}{% endblock %}</div>
+      </header>
+
       <main class="page">
         {% block content %}{% endblock %}
       </main>
