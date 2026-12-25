@@ -38,10 +38,10 @@ resource "google_cloud_run_v2_service" "webapp" {
   template {
     service_account                  = var.service_account_email
     timeout                          = "120s"
-    max_instance_request_concurrency = 8 # matches Gunicorn's 8 threads
+    max_instance_request_concurrency = 8 
 
     scaling {
-      min_instance_count = 0 # scale to zero when nobody is using it
+      min_instance_count = 0 
       max_instance_count = var.max_instances
     }
 
@@ -60,6 +60,9 @@ resource "google_cloud_run_v2_service" "webapp" {
         }
       }
     }
+  }
+  lifecycle {
+    ignore_changes = [scaling]
   }
 
   depends_on = [terraform_data.build]
